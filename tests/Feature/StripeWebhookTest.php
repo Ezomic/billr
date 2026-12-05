@@ -200,6 +200,26 @@ it('rejects a payload that is not signed with the webhook secret', function () {
     expect($this->invoice->fresh()->status)->toBe('sent');
 });
 
+it('refuses every event while the webhook secret is not configured', function (?string $configured) {
+    config(['services.stripe.webhook_secret' => $configured]);
+
+    $payload = stripeEvent('checkout.session.completed', [
+        'payment_status' => 'paid',
+        'amount_total' => 10000,
+        'currency' => 'usd',
+        'metadata' => ['invoice_id' => (string) $this->invoice->id],
+    ]);
+
+    postStripeWebhook($payload, '')->assertStatus(503);
+
+    expect($this->invoice->fresh()->status)->toBe('sent')
+        ->and($this->invoice->payments()->count())->toBe(0);
+})->with([
+    'empty' => [''],
+    'whitespace' => ['  '],
+    'missing' => [null],
+]);
+
 it('ignores an unrelated event type', function () {
     $payload = stripeEvent('payment_intent.created', [
         'payment_status' => 'paid',
