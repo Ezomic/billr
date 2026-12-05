@@ -22,6 +22,11 @@ class AcceptClientInvitation
             ],
         );
 
+        // The token was mailed to this address, so using it proves the address.
+        if ($user->wasRecentlyCreated) {
+            $user->forceFill(['email_verified_at' => now()])->save();
+        }
+
         $client = $invitation->client;
 
         if ($client === null) {

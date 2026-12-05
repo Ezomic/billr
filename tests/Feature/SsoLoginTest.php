@@ -4,6 +4,8 @@ use App\Actions\RegisterFreelancer;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Testing\TestResponse;
 use Laravel\Socialite\Contracts\Provider;
 use Laravel\Socialite\Facades\Socialite;
@@ -80,6 +82,62 @@ it('links an existing freelancer by email and logs them in', function () {
 
     $this->assertAuthenticatedAs($user->fresh());
     expect($user->fresh()->idp_id)->toBe('42');
+});
+
+it('revokes every local sign-in when ID adopts an account whose email was never proven', function () {
+    $squatter = app(RegisterFreelancer::class)->handle('Squatter', 'robbin@example.com', 'squatter-password', 'Squat');
+    $squatter->createToken('squatter', ['time-entries:create']);
+    $squatter->forceFill(['remember_token' => 'squatter-remember-token'])->save();
+    DB::table('sessions')->insert([
+        'id' => 'squatter-session',
+        'user_id' => $squatter->id,
+        'payload' => '',
+        'last_activity' => now()->getTimestamp(),
+    ]);
+
+    mockSocialite(fn ($provider) => $provider->shouldReceive('user')->andReturn(fakeIdUser()));
+
+    $this->get(route('sso.callback'))->assertRedirect('/dashboard');
+
+    $adopted = $squatter->fresh();
+
+    $this->assertAuthenticatedAs($adopted);
+    expect($adopted->idp_id)->toBe('42')
+        ->and(Hash::check('squatter-password', (string) $adopted->password))->toBeFalse()
+        ->and($adopted->remember_token)->not->toBe('squatter-remember-token')
+        ->and($adopted->email_verified_at)->not->toBeNull()
+        ->and($adopted->tokens()->count())->toBe(0)
+        ->and(DB::table('sessions')->where('id', 'squatter-session')->exists())->toBeFalse();
+
+    Auth::logout();
+
+    $this->post('/login', ['email' => 'robbin@example.com', 'password' => 'squatter-password']);
+    $this->assertGuest();
+});
+
+it('keeps the local password of an account whose email was proven', function () {
+    $user = User::factory()->create(['email' => 'robbin@example.com', 'type' => 'freelancer', 'idp_id' => null]);
+    $user->createToken('tracker', ['time-entries:create']);
+
+    mockSocialite(fn ($provider) => $provider->shouldReceive('user')->andReturn(fakeIdUser()));
+
+    $this->get(route('sso.callback'))->assertRedirect('/dashboard');
+
+    expect($user->fresh()->password)->toBe($user->password)
+        ->and($user->tokens()->count())->toBe(1);
+});
+
+it('unproves the email when a user changes it', function () {
+    $user = app(RegisterFreelancer::class)->handle('Owner', 'owner@example.com', 'a-local-password', 'Owner Co');
+    $user->forceFill(['email_verified_at' => now()])->save();
+
+    $this->actingAs($user)->put(route('settings.profile.update'), [
+        'name' => $user->name,
+        'email' => 'robbin@example.com',
+    ])->assertRedirect();
+
+    expect($user->fresh()->email)->toBe('robbin@example.com')
+        ->and($user->fresh()->email_verified_at)->toBeNull();
 });
 
 it('denies an unknown user because provisioning is disabled', function () {

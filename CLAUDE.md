@@ -127,7 +127,10 @@ Three ways in:
 
 - **Thijssensoftware ID SSO** — `auth/sso/redirect` and `auth/sso/callback`, provided by the
   `thijssensoftware/id-client` package. Links an existing user by email; provisioning is
-  disabled, so an unknown user or one without billr access is denied.
+  disabled, so an unknown user or one without billr access is denied. Billr never proves a
+  registered or changed email, so when ID adopts an account whose `email_verified_at` is null,
+  `UserObserver` first revokes its password, remember token, sessions and API tokens
+  (BILLR-76). Accepting an invitation proves the address it was mailed to.
 - **Local email + password** — `LoginController`, for accounts that have a password.
 - **Invitation tokens** — workspace member and client portal invites.
 

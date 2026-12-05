@@ -29,10 +29,20 @@ class ProfileController extends Controller
             'email' => ['required', 'email', 'max:255', 'unique:users,email,'.Auth::id()],
         ]);
 
-        $this->currentUser()->update([
+        $user = $this->currentUser();
+
+        $user->fill([
             'name' => $request->string('name')->toString(),
             'email' => $request->string('email')->toString(),
         ]);
+
+        // A new address is unproven, so ID may not adopt this account on it
+        // without first revoking its local sign-ins.
+        if ($user->isDirty('email')) {
+            $user->forceFill(['email_verified_at' => null]);
+        }
+
+        $user->save();
 
         return back()->with('success', 'Profile updated.');
     }
