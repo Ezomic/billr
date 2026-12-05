@@ -140,7 +140,8 @@ throttled, since the token is the only credential.
 `php84 artisan billr:token {email} [--name=] [--ability=]`:
 
 - `POST /api/time-entries` — ingest an external time entry (ability `time-entries:create`,
-  throttled). Deduped on `external_source` + `external_ref`.
+  throttled). Deduped per user on `external_source` + `external_ref`; an upsert never moves
+  an entry to another workspace and never rewrites an invoiced entry (409).
 
 Token management from the UI is not built (BILLR-29).
 

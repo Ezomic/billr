@@ -32,17 +32,42 @@ class IngestExternalTimeEntry
 
         $startedAt = CarbonImmutable::parse($spentOn)->startOfDay();
 
-        return TimeEntry::updateOrCreate(
-            ['external_source' => $externalSource, 'external_ref' => $externalRef],
-            [
-                'project_id' => $project->id,
-                'user_id' => $user->id,
-                'description' => $description,
-                'started_at' => $startedAt,
-                'stopped_at' => $startedAt->addMinutes($minutes),
-                'duration_minutes' => $minutes,
-                'billable' => $billable,
-            ],
+        $entry = TimeEntry::firstOrNew([
+            'user_id' => $user->id,
+            'external_source' => $externalSource,
+            'external_ref' => $externalRef,
+        ]);
+
+        if ($entry->exists) {
+            $this->abortIfNotUpdatable($entry, $workspace->id);
+        }
+
+        $entry->fill([
+            'project_id' => $project->id,
+            'description' => $description,
+            'started_at' => $startedAt,
+            'stopped_at' => $startedAt->addMinutes($minutes),
+            'duration_minutes' => $minutes,
+            'billable' => $billable,
+        ])->save();
+
+        return $entry;
+    }
+
+    // An upsert must never move an entry out of the workspace it was logged in,
+    // nor change hours an invoice already states.
+    private function abortIfNotUpdatable(TimeEntry $entry, int $workspaceId): void
+    {
+        abort_unless(
+            Project::withTrashed()->whereKey($entry->project_id)->where('workspace_id', $workspaceId)->exists(),
+            409,
+            'This external reference belongs to an entry in another workspace.',
+        );
+
+        abort_if(
+            $entry->invoices()->exists(),
+            409,
+            'This entry is on an invoice. Void that invoice first to change it.',
         );
     }
 
