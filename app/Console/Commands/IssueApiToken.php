@@ -15,19 +15,24 @@ class IssueApiToken extends Command
 
     public function handle(): int
     {
-        $user = User::query()->where('email', $this->argument('email'))->first();
+        $email = $this->argument('email');
+        $email = is_string($email) ? $email : '';
+
+        $user = User::query()->where('email', $email)->first();
 
         if ($user === null) {
-            $this->error("No user with email {$this->argument('email')}.");
+            $this->error("No user with email {$email}.");
 
             return self::FAILURE;
         }
 
         $name = $this->option('name');
+        $ability = $this->option('ability');
+        $ability = is_string($ability) ? $ability : 'time-entries:create';
 
-        $token = $user->createToken(is_string($name) ? $name : 'api', [$this->option('ability')]);
+        $token = $user->createToken(is_string($name) ? $name : 'api', [$ability]);
 
-        $this->info("Token for {$user->email} (ability: {$this->option('ability')}), shown once:");
+        $this->info("Token for {$user->email} (ability: {$ability}), shown once:");
         $this->line($token->plainTextToken);
 
         return self::SUCCESS;

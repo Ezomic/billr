@@ -16,7 +16,7 @@
         "laravel/tinker": "^3.0",
         "php": "^8.3",
         "stripe/stripe-php": "^20.3",
-        "thijssensoftware/flare-client": "^0.3.4",
+        "thijssensoftware/flare-client": "^0.4.1",
         "thijssensoftware/id-client": "^0.4.1",
         "thijssensoftware/snag-client": "^0.1.0",
         "tightenco/ziggy": "^2.6"
