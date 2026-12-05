@@ -27,6 +27,7 @@ Route::get('/', fn () => redirect()->route('login'));
 // Stripe webhook — exempt from CSRF
 Route::post('/stripe/webhook', [StripeWebhookController::class, 'handle'])
     ->name('stripe.webhook')
+    ->middleware('throttle:120,1')
     ->withoutMiddleware([VerifyCsrfToken::class]);
 
 // Dev-only shortcut

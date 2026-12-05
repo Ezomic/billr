@@ -21,6 +21,10 @@ class StripeWebhookController extends Controller
 
     public function handle(Request $request, StripeService $stripe): Response
     {
+        // stripe-php signs with whatever secret it is given, so an empty secret would
+        // accept any payload signed with the empty key.
+        abort_unless($stripe->webhookConfigured(), 503, 'Stripe webhooks are not configured.');
+
         $sig = $request->header('Stripe-Signature', '');
 
         try {

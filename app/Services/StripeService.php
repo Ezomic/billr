@@ -47,14 +47,24 @@ class StripeService
         return $paymentLink->url;
     }
 
+    public function webhookConfigured(): bool
+    {
+        return $this->webhookSecret() !== '';
+    }
+
     public function constructWebhookEvent(string $payload, string $sig): Event
     {
-        $secret = config('services.stripe.webhook_secret');
-
         return Webhook::constructEvent(
             payload: $payload,
             sigHeader: $sig,
-            secret: is_string($secret) ? $secret : '',
+            secret: $this->webhookSecret(),
         );
+    }
+
+    private function webhookSecret(): string
+    {
+        $secret = config('services.stripe.webhook_secret');
+
+        return is_string($secret) ? trim($secret) : '';
     }
 }
