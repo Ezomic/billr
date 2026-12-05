@@ -328,3 +328,87 @@ it('cannot stop, update or delete another user entry', function () {
     expect($entry->fresh())->not->toBeNull()
         ->and($entry->fresh()->stopped_at)->toBeNull();
 });
+
+it('cannot move an own entry into a project in another workspace', function () {
+    $otherUser = User::factory()->create(['type' => 'freelancer']);
+    $otherWorkspace = Workspace::create([
+        'name' => 'Victim WS',
+        'slug' => 'victim-ws-time',
+        'owner_id' => $otherUser->id,
+        'currency' => 'USD',
+        'timezone' => 'UTC',
+    ]);
+    $otherClient = Client::create([
+        'workspace_id' => $otherWorkspace->id,
+        'name' => 'Victim Client',
+        'currency' => 'USD',
+    ]);
+    $otherProject = Project::create([
+        'workspace_id' => $otherWorkspace->id,
+        'client_id' => $otherClient->id,
+        'name' => 'Victim Project',
+        'status' => 'active',
+        'type' => 'hourly',
+        'hourly_rate' => 9500,
+    ]);
+
+    $entry = TimeEntry::create([
+        'project_id' => $this->project->id,
+        'user_id' => $this->user->id,
+        'started_at' => now()->subHour(),
+        'stopped_at' => now(),
+        'duration_minutes' => 60,
+        'billable' => true,
+    ]);
+
+    $this->put(route('time.update', $entry), [
+        'project_id' => $otherProject->id,
+        'started_at' => now()->subHours(8)->toDateTimeString(),
+        'stopped_at' => now()->toDateTimeString(),
+    ])->assertNotFound();
+
+    expect($entry->fresh()->project_id)->toBe($this->project->id)
+        ->and($entry->fresh()->duration_minutes)->toBe(60);
+});
+
+it('cannot update or delete an own entry that sits in another workspace', function () {
+    $otherWorkspace = Workspace::create([
+        'name' => 'Elsewhere',
+        'slug' => 'elsewhere-time',
+        'owner_id' => User::factory()->create(['type' => 'freelancer'])->id,
+        'currency' => 'USD',
+        'timezone' => 'UTC',
+    ]);
+    $otherClient = Client::create([
+        'workspace_id' => $otherWorkspace->id,
+        'name' => 'Elsewhere Client',
+        'currency' => 'USD',
+    ]);
+    $otherProject = Project::create([
+        'workspace_id' => $otherWorkspace->id,
+        'client_id' => $otherClient->id,
+        'name' => 'Elsewhere Project',
+        'status' => 'active',
+        'type' => 'hourly',
+        'hourly_rate' => 9500,
+    ]);
+
+    $entry = TimeEntry::create([
+        'project_id' => $otherProject->id,
+        'user_id' => $this->user->id,
+        'started_at' => now()->subHour(),
+        'stopped_at' => now(),
+        'duration_minutes' => 60,
+        'billable' => true,
+    ]);
+
+    $this->put(route('time.update', $entry), [
+        'project_id' => $this->project->id,
+        'started_at' => now()->subHour()->toDateTimeString(),
+        'stopped_at' => now()->toDateTimeString(),
+    ])->assertForbidden();
+
+    $this->delete(route('time.destroy', $entry))->assertForbidden();
+
+    expect($entry->fresh()->project_id)->toBe($otherProject->id);
+});
