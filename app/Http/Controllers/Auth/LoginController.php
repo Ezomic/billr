@@ -38,11 +38,12 @@ class LoginController extends Controller
 
         $user = $this->currentUser();
 
+        // Intended first, so an invitation that sent its invitee here gets accepted after sign-in.
         if ($user->isClient()) {
-            return redirect()->route('portal.dashboard');
+            return redirect()->intended(route('portal.dashboard'));
         }
 
-        return redirect()->route('dashboard');
+        return redirect()->intended(route('dashboard'));
     }
 
     public function destroy(): RedirectResponse

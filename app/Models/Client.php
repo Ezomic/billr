@@ -45,4 +45,26 @@ class Client extends Model
     {
         return $this->hasMany(Invitation::class);
     }
+
+    public static function hashPortalToken(string $token): string
+    {
+        return hash('sha256', $token);
+    }
+
+    // An unknown and an expired token both 404, so a probe cannot tell them apart.
+    public static function findByPortalTokenOrFail(string $token): self
+    {
+        return self::query()
+            ->where('portal_token', self::hashPortalToken($token))
+            ->where('portal_token_expires_at', '>', now())
+            ->firstOrFail();
+    }
+
+    /** @return array<string, string> */
+    protected function casts(): array
+    {
+        return [
+            'portal_token_expires_at' => 'datetime',
+        ];
+    }
 }

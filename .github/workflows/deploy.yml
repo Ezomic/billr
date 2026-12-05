@@ -6,6 +6,8 @@ name: Deploy to production
 # switches back if /up fails afterwards. It lives in Ezomic/infra.
 on:
   workflow_dispatch:
+permissions: {}
+
 concurrency:
   group: production
   cancel-in-progress: false

@@ -26,6 +26,7 @@ use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -36,6 +37,13 @@ class InvoiceController extends Controller
 
     /** @var list<string> */
     private const STATUSES = ['draft', 'sent', 'paid', 'overdue', 'void'];
+
+    private const MAX_LINE_QUANTITY = 100_000;
+
+    private const MAX_LINE_UNIT_PRICE = 100_000_000;
+
+    // invoice_lines.amount is an unsigned INT column, in cents.
+    private const MAX_LINE_AMOUNT = 4_294_967_295;
 
     public function index(Request $request): Response
     {
@@ -306,12 +314,17 @@ class InvoiceController extends Controller
 
         $request->validate([
             'description' => ['required', 'string', 'max:255'],
-            'quantity' => ['required', 'integer', 'min:1'],
-            'unit_price' => ['required', 'integer', 'min:0'],
+            'quantity' => ['required', 'integer', 'min:1', 'max:'.self::MAX_LINE_QUANTITY],
+            'unit_price' => ['required', 'integer', 'min:0', 'max:'.self::MAX_LINE_UNIT_PRICE],
         ]);
 
         $quantity = $request->integer('quantity');
         $unitPrice = $request->integer('unit_price');
+
+        if ($quantity * $unitPrice > self::MAX_LINE_AMOUNT) {
+            throw ValidationException::withMessages(['unit_price' => 'This line total is too large.']);
+        }
+
         $highestSort = $invoice->lines()->max('sort_order');
 
         $invoice->lines()->create([

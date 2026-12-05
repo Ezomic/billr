@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Actions\CreateInvoiceFromTimeEntries;
 use App\Actions\CreateWorkspace;
+use App\Actions\SendClientPortalAccess;
 use App\Models\Client;
 use App\Models\Project;
 use App\Models\RecurringInvoice;
@@ -360,6 +361,9 @@ class DatabaseSeeder extends Seeder
         $acme->portalUsers()->attach($clientUser->id);
 
         // Portal token for the tokened timesheet approval page
-        $acme->forceFill(['portal_token' => 'demo-portal-token'])->save();
+        $acme->forceFill([
+            'portal_token' => Client::hashPortalToken('demo-portal-token'),
+            'portal_token_expires_at' => now()->addDays(SendClientPortalAccess::EXPIRES_AFTER_DAYS),
+        ])->save();
     }
 }

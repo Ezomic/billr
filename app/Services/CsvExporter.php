@@ -29,13 +29,24 @@ class CsvExporter
             fputcsv($handle, $headers);
 
             foreach ($rows as $row) {
-                fputcsv($handle, $row);
+                fputcsv($handle, array_map($this->neutraliseFormula(...), $row));
             }
 
             fclose($handle);
         }, $filename, [
             'Content-Type' => 'text/csv; charset=UTF-8',
         ]);
+    }
+
+    // Spreadsheets run a cell starting with one of these as a formula. Numeric
+    // strings such as a negative amount are left alone so they stay numbers.
+    private function neutraliseFormula(string|int|null $cell): string|int|null
+    {
+        if (! is_string($cell) || $cell === '' || is_numeric($cell)) {
+            return $cell;
+        }
+
+        return in_array($cell[0], ['=', '+', '-', '@', "\t", "\r"], true) ? "'".$cell : $cell;
     }
 
     public function filename(string $prefix): string

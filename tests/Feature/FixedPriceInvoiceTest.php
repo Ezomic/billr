@@ -242,3 +242,33 @@ it('cannot touch the lines of another workspace invoice', function () {
         'unit_price' => 100,
     ])->assertForbidden();
 });
+
+it('refuses manual lines beyond the quantity, price and line total bounds', function () {
+    $this->post(route('invoices.store'), [
+        'client_id' => $this->client->id,
+        'project_ids' => [$this->fixedProject->id],
+        'tax_rate' => 0,
+    ])->assertRedirect();
+
+    $invoice = Invoice::first();
+
+    $this->post(route('invoices.lines.store', $invoice), [
+        'description' => 'Too many',
+        'quantity' => 100_001,
+        'unit_price' => 1,
+    ])->assertSessionHasErrors('quantity');
+
+    $this->post(route('invoices.lines.store', $invoice), [
+        'description' => 'Too expensive',
+        'quantity' => 1,
+        'unit_price' => 100_000_001,
+    ])->assertSessionHasErrors('unit_price');
+
+    $this->post(route('invoices.lines.store', $invoice), [
+        'description' => 'Overflows the amount column',
+        'quantity' => 100_000,
+        'unit_price' => 100_000_000,
+    ])->assertSessionHasErrors('unit_price');
+
+    expect($invoice->fresh()->lines)->toHaveCount(1);
+});
