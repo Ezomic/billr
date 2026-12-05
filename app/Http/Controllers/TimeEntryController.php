@@ -8,6 +8,7 @@ use App\Concerns\InteractsWithCurrentUser;
 use App\Http\Requests\TimeEntry\StoreTimeEntryRequest;
 use App\Models\Project;
 use App\Models\TimeEntry;
+use App\Models\Workspace;
 use App\Services\CsvExporter;
 use Generator;
 use Illuminate\Database\Eloquent\Builder;
@@ -280,8 +281,10 @@ class TimeEntryController extends Controller
 
     public function update(StoreTimeEntryRequest $request, TimeEntry $entry): RedirectResponse
     {
-        abort_unless($entry->user_id === Auth::id(), 403);
+        $workspace = $this->authorizeEntryInCurrentWorkspace($entry);
         $this->abortIfBilled($entry);
+
+        $workspace->projects()->where('id', $request->integer('project_id'))->firstOrFail();
 
         $data = $request->validated();
 
@@ -298,12 +301,26 @@ class TimeEntryController extends Controller
 
     public function destroy(TimeEntry $entry): RedirectResponse
     {
-        abort_unless($entry->user_id === Auth::id(), 403);
+        $this->authorizeEntryInCurrentWorkspace($entry);
         $this->abortIfBilled($entry);
 
         $entry->delete();
 
         return back()->with('success', 'Entry deleted.');
+    }
+
+    private function authorizeEntryInCurrentWorkspace(TimeEntry $entry): Workspace
+    {
+        abort_unless($entry->user_id === Auth::id(), 403);
+
+        $workspace = $this->currentUser()->requireCurrentWorkspace();
+
+        abort_unless(
+            $workspace->projects()->withTrashed()->whereKey($entry->project_id)->exists(),
+            403,
+        );
+
+        return $workspace;
     }
 
     // Editing billed time would leave the invoice line stating an amount the
