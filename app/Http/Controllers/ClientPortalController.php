@@ -30,7 +30,7 @@ class ClientPortalController extends Controller
 
     public function show(string $token): View
     {
-        $client = Client::where('portal_token', $token)->firstOrFail();
+        $client = Client::findByPortalTokenOrFail($token);
 
         $projects = $client->projects()
             ->with([
@@ -52,7 +52,7 @@ class ClientPortalController extends Controller
 
     public function approve(Request $request, string $token): RedirectResponse
     {
-        $client = Client::where('portal_token', $token)->firstOrFail();
+        $client = Client::findByPortalTokenOrFail($token);
 
         $request->validate([
             'time_entry_ids' => ['required', 'array', 'min:1'],

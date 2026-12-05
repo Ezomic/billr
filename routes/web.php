@@ -44,16 +44,20 @@ if (app()->isLocal()) {
 Route::middleware('guest')->group(function () {
     Route::get('/register', [RegisterController::class, 'show'])->name('register');
     Route::get('/login', [LoginController::class, 'show'])->name('login');
-    Route::get('/invitations/{token}', [InvitationController::class, 'show'])->name('invitations.show');
 
     // Everything that accepts a credential or guesses a token. Login has its own
     // finer-grained limiter keyed on email plus IP; this is the outer bound.
     Route::middleware('throttle:10,1')->group(function () {
         Route::post('/register', [RegisterController::class, 'store']);
         Route::post('/login', [LoginController::class, 'store']);
-        Route::post('/invitations/{token}', [InvitationController::class, 'store'])->name('invitations.accept');
     });
 });
+
+// Not guest-only: an invitation for an existing account is accepted once its owner signs in.
+Route::get('/invitations/{token}', [InvitationController::class, 'show'])->name('invitations.show');
+Route::post('/invitations/{token}', [InvitationController::class, 'store'])
+    ->middleware('throttle:10,1')
+    ->name('invitations.accept');
 
 // Client timesheet approval portal — token-based, no login required, so the
 // throttle is the only thing standing between the token and a brute-force sweep.

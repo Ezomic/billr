@@ -8,6 +8,7 @@ use App\Models\Project;
 use App\Models\TimeEntry;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Services\CsvExporter;
 use Illuminate\Testing\TestResponse;
 
 function csvBody(TestResponse $response): string
@@ -202,4 +203,22 @@ it('never exports another user time entries', function () {
     $body = csvBody($this->get(route('time.export')));
 
     expect($body)->not->toContain('Not mine');
+});
+
+it('neutralises cells a spreadsheet would run as a formula', function () {
+    $response = TestResponse::fromBaseResponse(app(CsvExporter::class)->stream('test.csv', ['A', 'B', 'C', 'D', 'E', 'F', 'G'], [
+        ['=HYPERLINK("http://evil.example")', '+1+1', '@SUM(A1)', "\tTab", '-cmd', '-12.50', -5],
+    ]));
+
+    $lines = explode("\n", trim(csvBody($response)));
+
+    expect(str_getcsv($lines[1]))->toBe([
+        '\'=HYPERLINK("http://evil.example")',
+        "'+1+1",
+        "'@SUM(A1)",
+        "'\tTab",
+        "'-cmd",
+        '-12.50',
+        '-5',
+    ]);
 });
